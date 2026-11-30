@@ -56,12 +56,16 @@ input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radiu
 .empty{color:var(--mut);padding:8px 0}
 textarea{min-height:110px;font-size:12px}
 .note{font-size:12px;color:var(--mut);margin-top:8px}
+.mrow{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;color:var(--ink);font-size:15px;font-family:inherit}
+.mrow .t{display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px}
+.mrow small{display:block;color:var(--mut)}
+.neg{color:var(--due)}.pos{color:var(--ok)}
+h2{font-size:16px;margin:0 0 4px}
 </style>
 </head>
 <body>
 <main>
 <h1>Puantaj Defteri</h1>
-<div class="card tot" id="tot"></div>
 <div class="tabs" id="tabs"></div>
 <div id="view"></div>
 </main>
@@ -71,60 +75,66 @@ var KEY="puantaj-v1";
 var S={months:{},payments:[],lastWage:0};
 var cur=new Date();var ym={y:cur.getFullYear(),m:cur.getMonth()};
 var tab="p",armed=null,msg="";
-function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.months)S=o}}catch(e){}}
+function migrate(){S.payments.forEach(function(p){if(!p.month&&p.date)p.month=p.date.slice(0,7)})}
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.months)S=o}}catch(e){}migrate()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function mk(){return ym.y+"-"+String(ym.m+1).padStart(2,"0")}
 function mon(){var k=mk();if(!S.months[k])S.months[k]={wage:S.lastWage||0,days:{}};return S.months[k]}
 function tl(n){return (Math.round(n*100)/100).toLocaleString("tr-TR",{minimumFractionDigits:0,maximumFractionDigits:2})+" ₺"}
 function cnt(m){var t=0;for(var d in m.days)t+=m.days[d];return t}
 function earned(m){return cnt(m)*(m.wage||0)}
-function totals(){var e=0,p=0;for(var k in S.months)e+=earned(S.months[k]);S.payments.forEach(function(x){p+=x.amount});return{e:e,p:p,r:e-p}}
 var MN=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function mlabel(k){var p=k.split("-");return MN[parseInt(p[1],10)-1]+" "+p[0]}
+function stats(k){var m=S.months[k]||{wage:0,days:{}};var p=0;S.payments.forEach(function(x){if(x.month===k)p+=x.amount});var e=earned(m);return{d:cnt(m),w:m.wage||0,e:e,p:p,r:e-p}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function renderTot(){var t=totals();var rest=t.r;
-document.getElementById("tot").innerHTML='<div><span>Toplam hak ediş</span><b>'+tl(t.e)+'</b></div><div class="paid"><span>Alınan</span><b>'+tl(t.p)+'</b></div><div class="due"><span>'+(rest<0?'Fazla alınan':'Kalan alacak')+'</span><b>'+tl(Math.abs(rest))+'</b></div>'}
-function renderTabs(){var T=[["p","Puantaj"],["o","Ödemeler"],["y","Yedek"]];
+function restHtml(r){return r<0?'<span class="neg">Fazla alınan '+tl(-r)+'</span>':tl(r)}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function renderTabs(){var T=[["p","Ay"],["g","Genel"],["y","Yedek"]];
 var el=document.getElementById("tabs");el.innerHTML="";
 T.forEach(function(t){var b=document.createElement("button");b.textContent=t[1];if(tab===t[0])b.className="on";b.onclick=function(){tab=t[0];armed=null;msg="";render()};el.appendChild(b)})}
-function viewP(){var m=mon();var first=new Date(ym.y,ym.m,1);var off=(first.getDay()+6)%7;var dim=new Date(ym.y,ym.m+1,0).getDate();
+function viewP(){var m=mon();var k=mk();var first=new Date(ym.y,ym.m,1);var off=(first.getDay()+6)%7;var dim=new Date(ym.y,ym.m+1,0).getDate();
 var h='<div class="mnav"><button id="pv" aria-label="Önceki ay">‹</button><b>'+MN[ym.m]+' '+ym.y+'</b><button id="nx" aria-label="Sonraki ay">›</button></div><div class="card"><div class="grid">';
 ["Pt","Sa","Ça","Pe","Cu","Ct","Pa"].forEach(function(x){h+='<div class="dh">'+x+'</div>'});
 for(var i=0;i<off;i++)h+='<div class="d blank"></div>';
 for(var d=1;d<=dim;d++){var v=m.days[d];var dow=(off+d-1)%7;h+='<button class="d'+(v===1?' f':v===0.5?' h':'')+(dow===6?' sun':'')+'" data-d="'+d+'" aria-label="'+d+' '+MN[ym.m]+(v===1?' tam gün':v===0.5?' yarım gün':' boş')+'">'+d+'</button>'}
 h+='</div><div class="legend"><span><i style="background:var(--full)"></i>Tam gün</span><span><i style="background:linear-gradient(135deg,var(--half) 50%,var(--bg) 50%)"></i>Yarım gün</span><span>Dokun: boş → tam → yarım → boş</span></div></div>';
 h+='<div class="card"><label for="w">Bu ayın yevmiyesi (₺ / gün)</label><input id="w" type="number" inputmode="decimal" min="0" step="any" value="'+(m.wage||"")+'" placeholder="Örn. 1500">';
-h+='<div style="margin-top:10px"><div class="sum"><span>Çalışılan</span><b id="sd"></b></div><div class="sum"><span>Bu ay kazanç</span><b id="se"></b></div><div class="sum"><span>Bu ay içinde alınan</span><b id="sp"></b></div></div>';
-h+='<div class="note">Yevmiye ay bazlı saklanır; zam yaparsan geçmiş aylar değişmez.</div></div>';return h}
-function sumP(){var m=mon();var k=mk();var p=0;S.payments.forEach(function(x){if(x.date.indexOf(k)===0)p+=x.amount});
-var a=document.getElementById("sd");if(!a)return;a.textContent=cnt(m).toLocaleString("tr-TR")+" gün";document.getElementById("se").textContent=tl(earned(m));document.getElementById("sp").textContent=tl(p)}
-function bindP(){document.getElementById("pv").onclick=function(){ym.m--;if(ym.m<0){ym.m=11;ym.y--}render()};
-document.getElementById("nx").onclick=function(){ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
+h+='<div style="margin-top:10px"><div class="sum"><span>Çalışılan</span><b id="sd"></b></div><div class="sum"><span>Kazanç</span><b id="se"></b></div><div class="sum"><span>Bu ay için alınan</span><b id="sp"></b></div><div class="sum"><span>Bu ayın kalanı</span><b id="sr"></b></div></div>';
+h+='<div class="note">Yevmiye ay bazlı saklanır; zam yaparsan geçmiş aylar değişmez.</div></div>';
+h+='<div class="card"><h2>'+MN[ym.m]+' ayı için alınan ödemeler</h2><div class="note" style="margin:0 0 4px">Buraya girdiğin ödeme, ne zaman alırsan al, sadece '+MN[ym.m]+' ayına yazılır.</div><label for="pa">Alınan tutar (₺)</label><input id="pa" type="number" inputmode="decimal" min="0" step="any" placeholder="Örn. 5000"><label for="pd">Parayı aldığın tarih</label><input id="pd" type="date" value="'+today()+'"><label for="pn">Not (isteğe bağlı)</label><input id="pn" type="text" placeholder="Avans, haftalık ödeme…"><button class="btn" id="add">Bu aya ödeme kaydet</button><div class="note" id="m1">'+esc(msg)+'</div>';
+var L=S.payments.filter(function(x){return x.month===k}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
+h+='<div style="margin-top:8px">';
+if(!L.length)h+='<div class="empty">Bu ay için ödeme yok.</div>';
+L.forEach(function(x){var p=x.date.split("-");h+='<div class="pay"><div><b>'+tl(x.amount)+'</b><small>Alındı: '+p[2]+'.'+p[1]+'.'+p[0]+(x.note?' · '+esc(x.note):'')+'</small></div><button data-id="'+x.id+'">'+(armed===x.id?'Silinsin mi?':'Sil')+'</button></div>'});
+return h+'</div></div>'}
+function updS(){var a=document.getElementById("sd");if(!a)return;var t=stats(mk());a.textContent=t.d.toLocaleString("tr-TR")+" gün";document.getElementById("se").textContent=tl(t.e);document.getElementById("sp").textContent=tl(t.p);document.getElementById("sr").innerHTML=restHtml(t.r)}
+function bindP(){document.getElementById("pv").onclick=function(){ym.m--;if(ym.m<0){ym.m=11;ym.y--}armed=null;msg="";render()};
+document.getElementById("nx").onclick=function(){ym.m++;if(ym.m>11){ym.m=0;ym.y++}armed=null;msg="";render()};
 var m=mon();
 Array.prototype.forEach.call(document.querySelectorAll(".d[data-d]"),function(b){b.onclick=function(){var d=b.getAttribute("data-d");var v=m.days[d];
 if(!v){m.days[d]=1;b.className=b.className.replace(/ ?[fh]\b/,"")+" f"}else if(v===1){m.days[d]=0.5;b.className=b.className.replace(/ f\b/," h")}else{delete m.days[d];b.className=b.className.replace(/ h\b/,"")}
-save();renderTot();sumP()}});
-document.getElementById("w").oninput=function(e){var v=parseFloat(e.target.value);m.wage=isNaN(v)||v<0?0:v;S.lastWage=m.wage;save();renderTot();sumP()};
-sumP()}
-function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function viewO(){var h='<div class="card"><label for="pa">Alınan tutar (₺)</label><input id="pa" type="number" inputmode="decimal" min="0" step="any" placeholder="Örn. 5000"><label for="pd">Tarih</label><input id="pd" type="date" value="'+today()+'"><label for="pn">Not (isteğe bağlı)</label><input id="pn" type="text" placeholder="Avans, haftalık ödeme…"><button class="btn" id="add">Ödemeyi kaydet</button>';
-h+='<div class="note" id="m1">'+esc(msg)+'</div></div><div class="card">';
-var L=S.payments.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
-if(!L.length)h+='<div class="empty">Henüz ödeme yok. Para aldığında yukarıdan kaydet.</div>';
-L.forEach(function(x){var p=x.date.split("-");h+='<div class="pay"><div><b>'+tl(x.amount)+'</b><small>'+p[2]+'.'+p[1]+'.'+p[0]+(x.note?' · '+esc(x.note):'')+'</small></div><button data-id="'+x.id+'">'+(armed===x.id?'Silinsin mi?':'Sil')+'</button></div>'});
-return h+'</div>'}
-function bindO(){document.getElementById("add").onclick=function(){var a=parseFloat(document.getElementById("pa").value);var d=document.getElementById("pd").value;var n=document.getElementById("pn").value.trim();
+save();updS()}});
+document.getElementById("w").oninput=function(e){var v=parseFloat(e.target.value);m.wage=isNaN(v)||v<0?0:v;S.lastWage=m.wage;save();updS()};
+document.getElementById("add").onclick=function(){var a=parseFloat(document.getElementById("pa").value);var d=document.getElementById("pd").value;var n=document.getElementById("pn").value.trim();
 if(isNaN(a)||a<=0){msg="Tutarı gir. Sıfır veya boş kayıt olmaz.";render();return}
 if(!d){msg="Tarih seç.";render();return}
-S.payments.push({id:Date.now(),date:d,amount:a,note:n});save();msg="Kaydedildi.";render()};
+S.payments.push({id:Date.now(),date:d,month:mk(),amount:a,note:n});save();msg="Kaydedildi.";render()};
 Array.prototype.forEach.call(document.querySelectorAll(".pay button"),function(b){b.onclick=function(){var id=parseInt(b.getAttribute("data-id"),10);
-if(armed===id){S.payments=S.payments.filter(function(x){return x.id!==id});armed=null;save()}else armed=id;render()}})}
-function viewY(){var rows="";Object.keys(S.months).sort().reverse().forEach(function(k){var m=S.months[k];if(!cnt(m))return;var p=k.split("-");rows+='<div class="sum"><span>'+MN[parseInt(p[1],10)-1]+' '+p[0]+' · '+cnt(m).toLocaleString("tr-TR")+' gün × '+tl(m.wage||0)+'</span><b>'+tl(earned(m))+'</b></div>'});
-return '<div class="card"><b>Aylık döküm</b>'+(rows||'<div class="empty">Henüz puantaj girilmedi.</div>')+'</div><div class="card"><b>Yedek</b><div class="note">Veri yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen veya telefon değiştirirsen hepsi gider. Düzenli olarak yedeği kopyalayıp bir yere (not, mesaj) yapıştır.</div><label for="bk">Yedek metni</label><textarea id="bk" spellcheck="false"></textarea><div class="row"><button class="btn sec" id="cp">Kopyala</button><button class="btn" id="im">Geri yükle</button></div><div class="note" id="m2">'+esc(msg)+'</div></div>'}
+if(armed===id){S.payments=S.payments.filter(function(x){return x.id!==id});armed=null;save()}else armed=id;render()}});
+updS()}
+function viewG(){var keys={};for(var k in S.months)if(cnt(S.months[k])>0)keys[k]=1;S.payments.forEach(function(p){keys[p.month]=1});
+var L=Object.keys(keys).sort().reverse();var E=0,P=0;L.forEach(function(k){var t=stats(k);E+=t.e;P+=t.p});var R=E-P;
+var h='<div class="card tot"><div><span>Genel hak ediş</span><b>'+tl(E)+'</b></div><div class="paid"><span>Genel alınan</span><b>'+tl(P)+'</b></div><div class="due"><span>'+(R<0?'Fazla alınan':'Genel kalan')+'</span><b>'+tl(Math.abs(R))+'</b></div></div>';
+if(!L.length)h+='<div class="card"><div class="empty">Henüz kayıt yok. Ay sekmesinden gün işaretle ve ödeme gir.</div></div>';
+L.forEach(function(k){var t=stats(k);h+='<button class="mrow" data-k="'+k+'"><div class="t"><span>'+mlabel(k)+'</span><span>'+(t.r<0?'<span class="neg">Fazla '+tl(-t.r)+'</span>':tl(t.r)+' kalan')+'</span></div><small>'+t.d.toLocaleString("tr-TR")+' gün × '+tl(t.w)+' = '+tl(t.e)+'</small><small>Bu ay için alınan: '+tl(t.p)+'</small></button>'});
+return h+'<div class="note">Bir aya dokunursan o ayın sayfası açılır.</div>'}
+function bindG(){Array.prototype.forEach.call(document.querySelectorAll(".mrow"),function(b){b.onclick=function(){var p=b.getAttribute("data-k").split("-");ym.y=parseInt(p[0],10);ym.m=parseInt(p[1],10)-1;tab="p";render();window.scrollTo(0,0)}})}
+function viewY(){return '<div class="card"><b>Yedek</b><div class="note">Veri yalnızca bu telefonda durur. Uygulamayı silersen veya telefon değiştirirsen hepsi gider. Düzenli olarak yedeği kopyalayıp Notlar gibi bir yere yapıştır.</div><label for="bk">Yedek metni</label><textarea id="bk" spellcheck="false"></textarea><div class="row"><button class="btn sec" id="cp">Kopyala</button><button class="btn" id="im">Geri yükle</button></div><div class="note" id="m2">'+esc(msg)+'</div></div>'}
 function bindY(){var t=document.getElementById("bk");t.value=JSON.stringify(S);
 document.getElementById("cp").onclick=function(){t.focus();t.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}msg=ok?"Kopyalandı.":"Kopyalanamadı; metni elle seçip kopyala.";document.getElementById("m2").textContent=msg};
-document.getElementById("im").onclick=function(){try{var o=JSON.parse(t.value);if(!o||typeof o.months!=="object"||!Array.isArray(o.payments))throw 0;S=o;if(!S.lastWage)S.lastWage=0;save();msg="Geri yüklendi.";render()}catch(e){msg="Geçersiz yedek metni.";document.getElementById("m2").textContent=msg}}}
-function render(){renderTot();renderTabs();var v=document.getElementById("view");
-if(tab==="p"){v.innerHTML=viewP();bindP()}else if(tab==="o"){v.innerHTML=viewO();bindO()}else{v.innerHTML=viewY();bindY()}}
+document.getElementById("im").onclick=function(){try{var o=JSON.parse(t.value);if(!o||typeof o.months!=="object"||!Array.isArray(o.payments))throw 0;S=o;if(!S.lastWage)S.lastWage=0;migrate();save();msg="Geri yüklendi.";render()}catch(e){msg="Geçersiz yedek metni.";document.getElementById("m2").textContent=msg}}}
+function render(){renderTabs();var v=document.getElementById("view");
+if(tab==="p"){v.innerHTML=viewP();bindP()}else if(tab==="g"){v.innerHTML=viewG();bindG()}else{v.innerHTML=viewY();bindY()}}
 load();render();
 if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}}
 })();
