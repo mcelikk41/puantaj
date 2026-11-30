@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Puantaj Defteri</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Puantaj">
+<meta name="theme-color" content="#1f5f4a">
+
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#14202b;--mut:#5d6b78;--line:#d5dce3;--full:#1f5f4a;--half:#c98a1b;--due:#b3402a;--ok:#1f5f4a;--onfull:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11171d;--card:#1a232c;--ink:#e8edf1;--mut:#97a5b1;--line:#2c3945;--full:#3f9a7c;--half:#d9a032;--due:#e0715a;--ok:#5cc3a0;--onfull:#0c1612}}
+:root[data-theme="dark"]{--bg:#11171d;--card:#1a232c;--ink:#e8edf1;--mut:#97a5b1;--line:#2c3945;--full:#3f9a7c;--half:#d9a032;--due:#e0715a;--ok:#5cc3a0;--onfull:#0c1612}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.4;scroll-padding-top:env(safe-area-inset-top,0px)}
+main{max-width:520px;margin:0 auto;padding:12px 14px 80px}
+h1{font-size:20px;margin:6px 0 10px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.tot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:left}
+.tot div span{display:block;font-size:12px;color:var(--mut)}
+.tot div b{font-size:17px;font-variant-numeric:tabular-nums}
+.due b{color:var(--due)}.paid b{color:var(--ok)}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:15px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mnav b{font-size:18px}
+.mnav button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.dh{font-size:12px;color:var(--mut);text-align:center;padding-bottom:2px}
+.d{aspect-ratio:1/1;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:15px;font-weight:600;padding:0;position:relative}
+.d.sun{color:var(--mut)}
+.d.f{background:var(--full);border-color:var(--full);color:var(--onfull)}
+.d.h{background:linear-gradient(135deg,var(--half) 50%,var(--bg) 50%);border-color:var(--half)}
+.d.blank{visibility:hidden}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--line)}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit}
+.btn{width:100%;padding:12px;margin-top:12px;border:0;border-radius:8px;background:var(--full);color:var(--onfull);font-size:16px;font-weight:700}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.sum{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.sum:last-child{border:0}.sum b{font-weight:700}
+.pay{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pay:last-child{border:0}
+.pay div{flex:1;min-width:0}.pay small{display:block;color:var(--mut);overflow-wrap:anywhere}
+.pay b{font-variant-numeric:tabular-nums}
+.pay button{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:8px;padding:8px 10px;font-size:13px}
+.pay button.arm{background:var(--due);color:#fff;border-color:var(--due)}
+.empty{color:var(--mut);padding:8px 0}
+textarea{min-height:110px;font-size:12px}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Puantaj Defteri</h1>
+<div class="card tot" id="tot"></div>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</main>
+<script>
+(function(){
+var KEY="puantaj-v1";
+var S={months:{},payments:[],lastWage:0};
+var cur=new Date();var ym={y:cur.getFullYear(),m:cur.getMonth()};
+var tab="p",armed=null,msg="";
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.months)S=o}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function mk(){return ym.y+"-"+String(ym.m+1).padStart(2,"0")}
+function mon(){var k=mk();if(!S.months[k])S.months[k]={wage:S.lastWage||0,days:{}};return S.months[k]}
+function tl(n){return (Math.round(n*100)/100).toLocaleString("tr-TR",{minimumFractionDigits:0,maximumFractionDigits:2})+" ₺"}
+function cnt(m){var t=0;for(var d in m.days)t+=m.days[d];return t}
+function earned(m){return cnt(m)*(m.wage||0)}
+function totals(){var e=0,p=0;for(var k in S.months)e+=earned(S.months[k]);S.payments.forEach(function(x){p+=x.amount});return{e:e,p:p,r:e-p}}
+var MN=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function renderTot(){var t=totals();var rest=t.r;
+document.getElementById("tot").innerHTML='<div><span>Toplam hak ediş</span><b>'+tl(t.e)+'</b></div><div class="paid"><span>Alınan</span><b>'+tl(t.p)+'</b></div><div class="due"><span>'+(rest<0?'Fazla alınan':'Kalan alacak')+'</span><b>'+tl(Math.abs(rest))+'</b></div>'}
+function renderTabs(){var T=[["p","Puantaj"],["o","Ödemeler"],["y","Yedek"]];
+var el=document.getElementById("tabs");el.innerHTML="";
+T.forEach(function(t){var b=document.createElement("button");b.textContent=t[1];if(tab===t[0])b.className="on";b.onclick=function(){tab=t[0];armed=null;msg="";render()};el.appendChild(b)})}
+function viewP(){var m=mon();var first=new Date(ym.y,ym.m,1);var off=(first.getDay()+6)%7;var dim=new Date(ym.y,ym.m+1,0).getDate();
+var h='<div class="mnav"><button id="pv" aria-label="Önceki ay">‹</button><b>'+MN[ym.m]+' '+ym.y+'</b><button id="nx" aria-label="Sonraki ay">›</button></div><div class="card"><div class="grid">';
+["Pt","Sa","Ça","Pe","Cu","Ct","Pa"].forEach(function(x){h+='<div class="dh">'+x+'</div>'});
+for(var i=0;i<off;i++)h+='<div class="d blank"></div>';
+for(var d=1;d<=dim;d++){var v=m.days[d];var dow=(off+d-1)%7;h+='<button class="d'+(v===1?' f':v===0.5?' h':'')+(dow===6?' sun':'')+'" data-d="'+d+'" aria-label="'+d+' '+MN[ym.m]+(v===1?' tam gün':v===0.5?' yarım gün':' boş')+'">'+d+'</button>'}
+h+='</div><div class="legend"><span><i style="background:var(--full)"></i>Tam gün</span><span><i style="background:linear-gradient(135deg,var(--half) 50%,var(--bg) 50%)"></i>Yarım gün</span><span>Dokun: boş → tam → yarım → boş</span></div></div>';
+h+='<div class="card"><label for="w">Bu ayın yevmiyesi (₺ / gün)</label><input id="w" type="number" inputmode="decimal" min="0" step="any" value="'+(m.wage||"")+'" placeholder="Örn. 1500">';
+h+='<div style="margin-top:10px"><div class="sum"><span>Çalışılan</span><b id="sd"></b></div><div class="sum"><span>Bu ay kazanç</span><b id="se"></b></div><div class="sum"><span>Bu ay içinde alınan</span><b id="sp"></b></div></div>';
+h+='<div class="note">Yevmiye ay bazlı saklanır; zam yaparsan geçmiş aylar değişmez.</div></div>';return h}
+function sumP(){var m=mon();var k=mk();var p=0;S.payments.forEach(function(x){if(x.date.indexOf(k)===0)p+=x.amount});
+var a=document.getElementById("sd");if(!a)return;a.textContent=cnt(m).toLocaleString("tr-TR")+" gün";document.getElementById("se").textContent=tl(earned(m));document.getElementById("sp").textContent=tl(p)}
+function bindP(){document.getElementById("pv").onclick=function(){ym.m--;if(ym.m<0){ym.m=11;ym.y--}render()};
+document.getElementById("nx").onclick=function(){ym.m++;if(ym.m>11){ym.m=0;ym.y++}render()};
+var m=mon();
+Array.prototype.forEach.call(document.querySelectorAll(".d[data-d]"),function(b){b.onclick=function(){var d=b.getAttribute("data-d");var v=m.days[d];
+if(!v){m.days[d]=1;b.className=b.className.replace(/ ?[fh]\b/,"")+" f"}else if(v===1){m.days[d]=0.5;b.className=b.className.replace(/ f\b/," h")}else{delete m.days[d];b.className=b.className.replace(/ h\b/,"")}
+save();renderTot();sumP()}});
+document.getElementById("w").oninput=function(e){var v=parseFloat(e.target.value);m.wage=isNaN(v)||v<0?0:v;S.lastWage=m.wage;save();renderTot();sumP()};
+sumP()}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function viewO(){var h='<div class="card"><label for="pa">Alınan tutar (₺)</label><input id="pa" type="number" inputmode="decimal" min="0" step="any" placeholder="Örn. 5000"><label for="pd">Tarih</label><input id="pd" type="date" value="'+today()+'"><label for="pn">Not (isteğe bağlı)</label><input id="pn" type="text" placeholder="Avans, haftalık ödeme…"><button class="btn" id="add">Ödemeyi kaydet</button>';
+h+='<div class="note" id="m1">'+esc(msg)+'</div></div><div class="card">';
+var L=S.payments.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
+if(!L.length)h+='<div class="empty">Henüz ödeme yok. Para aldığında yukarıdan kaydet.</div>';
+L.forEach(function(x){var p=x.date.split("-");h+='<div class="pay"><div><b>'+tl(x.amount)+'</b><small>'+p[2]+'.'+p[1]+'.'+p[0]+(x.note?' · '+esc(x.note):'')+'</small></div><button data-id="'+x.id+'">'+(armed===x.id?'Silinsin mi?':'Sil')+'</button></div>'});
+return h+'</div>'}
+function bindO(){document.getElementById("add").onclick=function(){var a=parseFloat(document.getElementById("pa").value);var d=document.getElementById("pd").value;var n=document.getElementById("pn").value.trim();
+if(isNaN(a)||a<=0){msg="Tutarı gir. Sıfır veya boş kayıt olmaz.";render();return}
+if(!d){msg="Tarih seç.";render();return}
+S.payments.push({id:Date.now(),date:d,amount:a,note:n});save();msg="Kaydedildi.";render()};
+Array.prototype.forEach.call(document.querySelectorAll(".pay button"),function(b){b.onclick=function(){var id=parseInt(b.getAttribute("data-id"),10);
+if(armed===id){S.payments=S.payments.filter(function(x){return x.id!==id});armed=null;save()}else armed=id;render()}})}
+function viewY(){var rows="";Object.keys(S.months).sort().reverse().forEach(function(k){var m=S.months[k];if(!cnt(m))return;var p=k.split("-");rows+='<div class="sum"><span>'+MN[parseInt(p[1],10)-1]+' '+p[0]+' · '+cnt(m).toLocaleString("tr-TR")+' gün × '+tl(m.wage||0)+'</span><b>'+tl(earned(m))+'</b></div>'});
+return '<div class="card"><b>Aylık döküm</b>'+(rows||'<div class="empty">Henüz puantaj girilmedi.</div>')+'</div><div class="card"><b>Yedek</b><div class="note">Veri yalnızca bu tarayıcıda durur. Tarayıcı verisini silersen veya telefon değiştirirsen hepsi gider. Düzenli olarak yedeği kopyalayıp bir yere (not, mesaj) yapıştır.</div><label for="bk">Yedek metni</label><textarea id="bk" spellcheck="false"></textarea><div class="row"><button class="btn sec" id="cp">Kopyala</button><button class="btn" id="im">Geri yükle</button></div><div class="note" id="m2">'+esc(msg)+'</div></div>'}
+function bindY(){var t=document.getElementById("bk");t.value=JSON.stringify(S);
+document.getElementById("cp").onclick=function(){t.focus();t.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}msg=ok?"Kopyalandı.":"Kopyalanamadı; metni elle seçip kopyala.";document.getElementById("m2").textContent=msg};
+document.getElementById("im").onclick=function(){try{var o=JSON.parse(t.value);if(!o||typeof o.months!=="object"||!Array.isArray(o.payments))throw 0;S=o;if(!S.lastWage)S.lastWage=0;save();msg="Geri yüklendi.";render()}catch(e){msg="Geçersiz yedek metni.";document.getElementById("m2").textContent=msg}}}
+function render(){renderTot();renderTabs();var v=document.getElementById("view");
+if(tab==="p"){v.innerHTML=viewP();bindP()}else if(tab==="o"){v.innerHTML=viewO();bindO()}else{v.innerHTML=viewY();bindY()}}
+load();render();
+if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}}
+})();
+</script>
+</body>
+</html>
